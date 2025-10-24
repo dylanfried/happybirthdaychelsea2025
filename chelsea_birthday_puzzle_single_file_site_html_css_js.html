@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Chelsea's Not-Quite-a-Surprise 🎁</title>
+  <style>
+    /* ============ Base / Theme ============ */
+    :root{
+      --bg: #0f1221;
+      --card: #171a2e;
+      --ink: #e6e8ff;
+      --muted: #a7b0ff;
+      --accent: #7c5cff;
+      --accent-2: #3fd0c9;
+      --good: #4ade80;
+      --bad: #fb7185;
+      --shadow: 0 10px 30px rgba(0,0,0,.35);
+      --radius: 16px;
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{
+      margin:0; font-family: ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,Apple Color Emoji,Segoe UI Emoji;
+      color:var(--ink); background: radial-gradient(1200px 800px at 80% -10%, #1b1f3a 0%, #0f1221 60%), var(--bg);
+      display:flex; align-items:center; justify-content:center;
+      padding:24px;
+    }
+    a{color:var(--accent-2)}
+
+    .app{max-width:900px; width:100%;}
+
+    .card{
+      background: linear-gradient(180deg, rgba(255,255,255,0.04), rgba(255,255,255,0.01));
+      border:1px solid rgba(255,255,255,0.08);
+      backdrop-filter: blur(6px);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 20px;
+    }
+
+    header.hero{
+      text-align:center; padding:12px 8px 20px; margin-bottom:10px;
+    }
+    .title{font-size: clamp(26px, 4vw, 40px); line-height:1.1; margin:6px 0 2px}
+    .subtitle{color:var(--muted); font-size: clamp(14px, 1.6vw, 18px);}
+
+    /* Progress bar */
+    .progress{display:flex; gap:10px; align-items:center; margin: 16px 0 6px}
+    .lock{flex:1; height:10px; background:#222642; border-radius:999px; position:relative; overflow:hidden}
+    .lock > span{position:absolute; inset:0; width:0%; background: linear-gradient(90deg, var(--accent), var(--accent-2)); transition:width .5s ease}
+    .steps{display:flex; justify-content:space-between; font-size:12px; color:var(--muted);}
+
+    /* Section shells */
+    section{margin-top:16px;}
+    h2{font-size: clamp(18px, 2.2vw, 26px); margin: 0 0 10px}
+    p{color:#d7dbff; line-height:1.5}
+
+    /* ===== Puzzle 1: Haiku Mixer ===== */
+    .haiku{display:grid; grid-template-columns: 1fr; gap:12px}
+    .tray, .slots{display:grid; grid-template-columns: 1fr; gap:10px}
+    .line, .slot{
+      padding:14px 12px; border-radius:12px; border:1px dashed rgba(255,255,255,.2);
+      background: rgba(255,255,255,.04);
+    }
+    .line{cursor:grab; user-select:none}
+    .slot{min-height:48px; display:flex; align-items:center}
+    .line.dragging{opacity:.6}
+
+    @media (min-width:700px){
+      .haiku{grid-template-columns: 1fr 1fr;}
+    }
+
+    /* ===== Puzzle 2: Name Scramble ===== */
+    .letters{display:flex; flex-wrap:wrap; gap:8px; margin:10px 0}
+    .tile{
+      width:48px; height:48px; border-radius:12px; display:flex; align-items:center; justify-content:center;
+      background:#222642; border:1px solid rgba(255,255,255,.08); font-weight:700; font-size:20px; letter-spacing:1px; cursor:grab
+    }
+    .dropzone{
+      display:flex; gap:8px; flex-wrap:wrap; min-height:56px; padding:8px; border-radius:12px; border:1px dashed rgba(255,255,255,.2);
+      background: rgba(255,255,255,.04);
+    }
+
+    /* ===== Puzzle 3: Mini‑Memory ===== */
+    .grid{display:grid; grid-template-columns: repeat(6, minmax(44px, 1fr)); gap:10px}
+    .cardlet{
+      aspect-ratio: 1/1; background:#222642; border-radius:12px; display:flex; align-items:center; justify-content:center;
+      font-size:28px; cursor:pointer; border:1px solid rgba(255,255,255,.08);
+    }
+    .cardlet.revealed{background:#2b2f54}
+    .cardlet.matched{background:#1e3a2a; border-color:#14532d}
+
+    /* ===== Reveal Image / Letter ===== */
+    .reveal{display:none; margin-top:16px}
+    .reveal.show{display:block;}
+    .reveal .wrap{display:grid; gap:16px}
+    .pants{
+      width:100%; max-height:420px; object-fit:cover; border-radius:16px; border:1px solid rgba(255,255,255,.08);
+    }
+    .letter{white-space:pre-wrap; background:#13162a; border-radius:16px; padding:16px; border:1px solid rgba(255,255,255,.08)}
+
+    /* Buttons */
+    .btn{
+      display:inline-flex; align-items:center; gap:8px; font-weight:600; border:none; cursor:pointer;
+      background:linear-gradient(90deg, var(--accent), var(--accent-2)); color:#091017; padding:10px 14px; border-radius:12px; box-shadow: var(--shadow);
+    }
+    .btn:disabled{opacity:.6; cursor:not-allowed}
+
+    /* Confetti canvas */
+    #fetti{position:fixed; inset:0; pointer-events:none}
+  </style>
+</head>
+<body>
+  <canvas id="fetti"></canvas>
+  <div class="app">
+    <header class="hero card">
+      <div class="title">Chelsea's Not‑Quite‑a‑Surprise 🎈</div>
+      <div class="subtitle">Solve three tiny puzzles to unlock your present.</div>
+
+      <div class="progress" aria-label="progress">
+        <div class="lock" aria-hidden="true"><span id="bar"></span></div>
+      </div>
+      <div class="steps"><span>1 • Haiku</span><span>2 • Name</span><span>3 • Memory</span></div>
+    </header>
+
+    <!-- =========== Puzzle 1: Haiku Mixer =========== -->
+    <section id="p1" class="card" aria-labelledby="h-h1">
+      <h2 id="h-h1">Puzzle 1 — Arrange the Haiku</h2>
+      <p>Drag the lines until the little poem feels right. (Tip: it should read like a gentle birthday wish.)</p>
+      <div class="haiku">
+        <div>
+          <div class="tray" id="tray1" aria-label="lines to drag"></div>
+        </div>
+        <div>
+          <div class="slots" id="slots1" aria-label="target order"></div>
+        </div>
+      </div>
+      <div style="margin-top:12px; display:flex; gap:10px; align-items:center">
+        <button class="btn" id="check1">Check poem</button>
+        <span id="msg1" aria-live="polite"></span>
+      </div>
+    </section>
+
+    <!-- =========== Puzzle 2: Name Scramble =========== -->
+    <section id="p2" class="card" aria-labelledby="h-h2" hidden>
+      <h2 id="h-h2">Puzzle 2 — Unscramble your name</h2>
+      <p>Drag the letters into the correct order.</p>
+      <div class="dropzone" id="drop2" aria-label="drop letters here"></div>
+      <div class="letters" id="bank2" aria-label="letter bank"></div>
+      <div style="margin-top:12px; display:flex; gap:10px; align-items:center">
+        <button class="btn" id="check2">Check name</button>
+        <span id="msg2" aria-live="polite"></span>
+      </div>
+    </section>
+
+    <!-- =========== Puzzle 3: Mini Memory =========== -->
+    <section id="p3" class="card" aria-labelledby="h-h3" hidden>
+      <h2 id="h-h3">Puzzle 3 — Match the pairs</h2>
+      <p>Flip cards and find the pairs. Three matches to go!</p>
+      <div class="grid" id="grid3" role="grid" aria-label="memory game"></div>
+      <div style="margin-top:12px"><span id="msg3" aria-live="polite"></span></div>
+    </section>
+
+    <!-- =========== Reveal =========== -->
+    <section id="reveal" class="reveal card">
+      <h2>🎁 Your present</h2>
+      <div class="wrap">
+        <img class="pants" id="pantsImg" alt="Your pants gift" src="pants.jpeg?q=80&w=1200&auto=format&fit=crop" />
+        <div class="letter" id="letter"></div>
+      </div>
+    </section>
+  </div>
+
+<script>
+// ======= Utility: Confetti (tiny) =======
+(function(){
+  const c = document.getElementById('fetti'), ctx = c.getContext('2d');
+  let pieces=[]; let W,H; function resize(){W=c.width=innerWidth; H=c.height=innerHeight}
+  addEventListener('resize', resize); resize();
+  function poof(n=120){
+    for(let i=0;i<n;i++) pieces.push({x:W/2,y:H/4, r:2+Math.random()*4, vx:(Math.random()-0.5)*6, vy:Math.random()*-5-2, a:1});
+  }
+  function tick(){
+    ctx.clearRect(0,0,W,H);
+    pieces.forEach(p=>{
+      p.vy+=0.12; p.x+=p.vx; p.y+=p.vy; p.a-=0.008;
+      ctx.globalAlpha = Math.max(p.a,0);
+      ctx.beginPath(); ctx.arc(p.x,p.y,p.r,0,Math.PI*2); ctx.fillStyle = ['#7c5cff','#3fd0c9','#4ade80','#fb7185'][Math.floor(Math.random()*4)]; ctx.fill();
+    });
+    pieces=pieces.filter(p=>p.a>0 && p.y<H+10);
+    requestAnimationFrame(tick);
+  }
+  tick();
+  window.confettiPoof = poof;
+})();
+
+// ======= Progress helper =======
+const bar = document.getElementById('bar');
+let stage=0; function setStage(n){stage=n; bar.style.width = (n/3)*100 + '%'}
+
+// ======= Puzzle 1: Haiku Mixer =======
+const correctHaiku = [
+  'Chelsea means candy,',
+  'when you\'re in Indonesia.',
+  'Let\'s go back there soon'
+];
+const tray1 = document.getElementById('tray1');
+const slots1 = document.getElementById('slots1');
+const msg1 = document.getElementById('msg1');
+
+function makeLine(text, id){
+  const el=document.createElement('div'); el.className='line'; el.textContent=text; el.draggable=true; el.dataset.id=id;
+  el.addEventListener('dragstart', e=>{el.classList.add('dragging'); e.dataTransfer.setData('text/plain', id)});
+  el.addEventListener('dragend', ()=>el.classList.remove('dragging'));
+  return el;
+}
+function makeSlot(index){
+  const el=document.createElement('div'); el.className='slot'; el.dataset.index=index;
+  el.addEventListener('dragover', e=>e.preventDefault());
+  el.addEventListener('drop', e=>{
+    e.preventDefault(); const id=e.dataTransfer.getData('text/plain');
+    const dragged=[...document.querySelectorAll('.line')].find(x=>x.dataset.id===id);
+    if(!dragged) return; el.innerHTML=''; el.appendChild(dragged);
+  });
+  return el;
+}
+
+// initialize
+[...correctHaiku].map((t,i)=>({t,i})).sort(()=>Math.random()-.5).forEach(({t,i})=>tray1.appendChild(makeLine(t,i)));
+for(let i=0;i<3;i++) slots1.appendChild(makeSlot(i));
+
+document.getElementById('check1').addEventListener('click', ()=>{
+  const filled=[...slots1.children].map(s=>s.querySelector('.line')?.textContent||'');
+  const ok = filled.join('\n') === correctHaiku.join('\n');
+  msg1.textContent = ok? 'Lovely! The poem feels right.': 'Hmm, try another order. (reload to try again)';
+  msg1.style.color = ok? 'var(--good)':'var(--bad)';
+  if(ok){
+    document.getElementById('p2').hidden=false;
+    setStage(1);
+    confettiPoof(80);
+  }
+});
+
+// ======= Puzzle 2: Name Scramble (CHELSEA) =======
+const target = 'SEACHEL';
+const bank2 = document.getElementById('bank2');
+const drop2 = document.getElementById('drop2');
+const msg2 = document.getElementById('msg2');
+
+let letters = target.split('').map((ch,idx)=>({ch,id:idx+''}));
+letters.sort(()=>Math.random()-.5).forEach(({ch,id})=>{
+  const t=document.createElement('div'); t.className='tile'; t.textContent=ch; t.draggable=true; t.dataset.id=id;
+  t.addEventListener('dragstart', e=>{e.dataTransfer.setData('text/plain', id)});
+  bank2.appendChild(t);
+});
+[bank2, drop2].forEach(zone=>{
+  zone.addEventListener('dragover', e=>e.preventDefault());
+  zone.addEventListener('drop', e=>{
+    e.preventDefault(); const id=e.dataTransfer.getData('text/plain');
+    const tile=[...document.querySelectorAll('.tile')].find(x=>x.dataset.id===id);
+    if(tile) zone.appendChild(tile);
+  });
+});
+
+document.getElementById('check2').addEventListener('click', ()=>{
+  const word=[...drop2.querySelectorAll('.tile')].map(t=>t.textContent).join('');
+  if(word===target){
+    msg2.textContent='SURPRISE! You thought it would be Chelsea, THINK AGAIN. Gotcha!!'; msg2.style.color='var(--good)';
+    document.getElementById('p3').hidden=false; setStage(2); confettiPoof(90);
+  } else {
+    msg2.textContent='Ok, this one was a trick. I wanted to surprise you, even if it\'s a bad surprise. And this is a bad surprise. But, you need to put it in a different order that sounds like something you would find on the beach. Good surprise? (reload to try again)'; msg2.style.color='var(--bad)';
+  }
+});
+
+// ======= Puzzle 3: Mini Memory (3 pairs) =======
+const grid3 = document.getElementById('grid3');
+const icons=['👖','🎉','💜'];
+let deck=[...icons, ...icons].sort(()=>Math.random()-.5).map((icon,i)=>({icon,id:i, matched:false}));
+let canFlip=true; let first=null; let matches=0;
+
+function drawDeck(){
+  grid3.innerHTML='';
+  deck.forEach(card=>{
+    const el=document.createElement('button'); el.className='cardlet'; el.setAttribute('aria-label','card'); el.dataset.id=card.id;
+    el.textContent = card.revealed||card.matched ? card.icon : '❊';
+    if(card.revealed) el.classList.add('revealed');
+    if(card.matched) el.classList.add('matched');
+    el.addEventListener('click',()=>flip(card.id));
+    grid3.appendChild(el);
+  })
+}
+
+function flip(id){
+  if(!canFlip) return; const card=deck.find(c=>c.id==id); if(card.matched||card.revealed) return;
+  card.revealed=true; drawDeck();
+  if(!first){ first=card; return; }
+  // second
+  canFlip=false;
+  setTimeout(()=>{
+    if(first.icon===card.icon){
+      first.matched=card.matched=true; matches++;
+      if(matches===icons.length){ finish(); }
+    } else {
+      first.revealed=false; card.revealed=false;
+    }
+    first=null; canFlip=true; drawDeck();
+  }, 650);
+}
+
+drawDeck();
+
+function finish(){
+  setStage(3); confettiPoof(140);
+  // Show reveal
+  const r=document.getElementById('reveal'); r.classList.add('show');
+  // Smooth scroll
+  r.scrollIntoView({behavior:'smooth'});
+}
+
+// ======= Letter content =======
+const letterText = `Surprise!!!! Well, not a real surprise because I had to ask you about the pants. But, I wanted it to feel a litttttttle bit like a surprise by giving you these puzzles to solve to get to the end. I hope that it stands in a little bit for a surprise and makes you smile.
+
+Because I always want to make you smile! I want to make you smile when you're happy and things are easy. Laughing together at stupid jokes that don't really deserve laughter. And I want to make you laugh when things are hard. A rueful laugh that helps us to get some perspective about the things that are hard. Not to ignore what's hard, but to remember that we can't take ourselves too seriously. And I want to make you laugh when we are moving through sad things together and remembering the people who we love.
+
+There is no one in the world who knows me the way you do. I think often of what you said to me the other day, about there being no purer love in your life. That really really affected me. I couldn't agree more with it. I think it captures the history and understanding that we share, and how that has shaped our brains. And, probably even more so, it captures the lack of complexity in our relationship. I don't worry (and I hope you share this!) about the state of our relationship or offending you or not being able to be fully me without thinking about it. That's something that I have with no one else in the world, and it's such a gift.
+
+Part of what makes me happiest about it is that it doesn't feel like it comes with any less love. I think that with that sort of ease, there's always a possibility of not giving each other the love and care. Of just thinking of the relationship as easy and not needing care. But, I don't think that's the nature of our relationship! We're able to put time and energy and love into caring for the relationship without it ever feeling like a burden.
+
+So, happy birthday Chelsea! I hope that this silly, non-surprise gift doesn't feel too too small in comparison to the great emotional gifts that you give me every day. I am so proud to call you my family. I'm inspired by the things you build in your life - especially the physical art that you craft and the communities that you bring together. It was such a gift to get to spend time with your friends this summer in a more real way than I ever have before. You are special. You are powerful and vulnerable in a way that I learn from in our relationship every day.
+
+I love you so much!! Happy birthday chels!`;
+
+document.getElementById('letter').textContent = letterText;
+
+// ======= Small tweaks: show next section upon unlocks =======
+// (Handled individually above.)
+
+// ======= Quick setup tips for Dylan =======
+// 1) Replace the placeholder image below with the actual pants photo or a product shot.
+//    <img id="pantsImg" src="YOUR_IMAGE_URL_HERE" ...>
+// 2) You can tweak puzzles: change the haiku lines in correctHaiku[], the name in target, or
+//    the memory icons[] — e.g., ['👖','🧵','🧦'].
+// 3) Ship by sending this single file, or host it on GitHub Pages / Netlify. ♥
+</script>
+</body>
+</html>
